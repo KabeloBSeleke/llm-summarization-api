@@ -1,0 +1,68 @@
+services:
+
+    # PostgreSQL Database Service
+    db:
+        image: postgres:16-alpine
+        container_name: summarization_db
+        restart: always
+        environment:
+            POSTGRES_USER: ${POSTGRES_USER:-summaryuser}
+            POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-summarypass}
+            POSTGRES_DB: ${POSTGRES_DB:-summarization_db}
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
+        ports:
+            - "5432:5432"   
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-summaryuser}"]
+            interval: 10s
+            timeout: 5s
+            retries: 5
+        networks:
+            - app_network
+
+    # FastAPI Application Service
+    api:
+      build:
+        context: .
+        dockerfile: Dockerfile
+      container_name: summarization_api
+      restart: always
+      environment:
+      # Database connection string - uses Docker's internal DNS (service name 'db')
+        DATABASE_URL: postgresql://${POSTGRES_USER:-summaryuser}:${POSTGRES_PASSWORD:-summarypass}@db:5432/${POSTGRES_DB:-summarization_db}
+        # Gemini API key - MUST be provided via .env file
+        GEMINI_API_KEY: ${GEMINI_API_KEY}
+        # Application settings
+        LOG_LEVEL: ${LOG_LEVEL:-info}
+      volumes:
+        # Bind mount for hot-reloading during development
+        - ./app:/app/app
+      ports:
+        # Map container port 8000 to host port 8000
+        - "8000:8000"
+      depends_on:
+        db:
+          # Wait for database health check before starting API
+          condition: service_healthy
+      networks:
+        - app_network
+      command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+# Named volumes for data persistence
+volumes:
+  postgres_data:
+    driver: local
+    # This volume persists even if containers are removed with 'docker-compose down'
+    # To fully reset: docker-compose down -v
+
+# Custom network for inter-service communication
+networks:
+  app_network:
+    driver: bridge
+
+
+        
+      
+      
+

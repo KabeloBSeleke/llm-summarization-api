@@ -36,9 +36,15 @@ SessionLocal = sessionmaker(
 # Base Class
 Base = declarative_base()
 
+
 # Dependency injection
-db = SessionLocal()
-try:
-    yield db
-finally:
-    db.close()
+def get_db() -> Generator[Session, None, None]:
+    """
+    Provide a database session to path operations.
+    Ensures session is closed after use.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
